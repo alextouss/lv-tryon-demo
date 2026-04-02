@@ -3,11 +3,16 @@ import base64
 import traceback
 
 from fastapi import FastAPI, File, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from tryon_agent.tools import generate_tryon
 
 app = FastAPI()
+
+
+@app.get("/")
+async def root():
+    return RedirectResponse("/index.html")
 
 
 @app.post("/api/try-on")

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Virtual Try-On</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+      background: #fafafa;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    header {
+      padding: 48px 0 32px;
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 28px;
+      font-weight: 300;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    header p {
+      margin-top: 8px;
+      font-size: 14px;
+      color: #888;
+      letter-spacing: 1px;
+    }
+
+    .upload-section {
+      display: flex;
+      gap: 32px;
+      margin: 32px 0;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .upload-box {
+      width: 280px;
+      height: 360px;
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .upload-box:hover { border-color: #1a1a1a; }
+    .upload-box.has-image { border-style: solid; border-color: #1a1a1a; }
+
+    .upload-box input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .upload-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+
+    .upload-box.has-image img { display: block; }
+    .upload-box.has-image .upload-label { display: none; }
+
+    .upload-label {
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .upload-label .icon {
+      font-size: 36px;
+      color: #ccc;
+      margin-bottom: 12px;
+    }
+
+    .upload-label .title {
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .upload-label .hint {
+      font-size: 12px;
+      color: #aaa;
+      margin-top: 4px;
+    }
+
+    button#generate {
+      margin: 16px 0 40px;
+      padding: 14px 48px;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      background: #1a1a1a;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    button#generate:hover { opacity: 0.85; }
+    button#generate:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .result-section {
+      text-align: center;
+      margin-bottom: 64px;
+    }
+
+    .result-section h2 {
+      font-size: 16px;
+      font-weight: 300;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      color: #888;
+    }
+
+    #result-image {
+      max-width: 400px;
+      max-height: 520px;
+      border-radius: 8px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      display: none;
+    }
+
+    .spinner {
+      display: none;
+      margin: 40px auto;
+      width: 40px;
+      height: 40px;
+      border: 3px solid #eee;
+      border-top-color: #1a1a1a;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    .spinner.active { display: block; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error {
+      color: #c0392b;
+      font-size: 14px;
+      margin-top: 16px;
+      display: none;
+    }
+
+    .error.active { display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Virtual Try-On</h1>
+    <p>Upload your photo and a garment to see the result</p>
+  </header>
+
+  <div class="upload-section">
+    <div class="upload-box" id="person-box">
+      <input type="file" id="person-input" accept="image/*">
+      <img id="person-preview" alt="Person photo">
+      <div class="upload-label">
+        <div class="icon">&#128100;</div>
+        <div class="title">Your Photo</div>
+        <div class="hint">Click or drag to upload</div>
+      </div>
+    </div>
+
+    <div class="upload-box" id="garment-box">
+      <input type="file" id="garment-input" accept="image/*">
+      <img id="garment-preview" alt="Garment photo">
+      <div class="upload-label">
+        <div class="icon">&#128085;</div>
+        <div class="title">Garment</div>
+        <div class="hint">Click or drag to upload</div>
+      </div>
+    </div>
+  </div>
+
+  <button id="generate" disabled>Generate Try-On</button>
+
+  <div class="spinner" id="spinner"></div>
+  <div class="error" id="error"></div>
+
+  <div class="result-section">
+    <h2 id="result-title" style="display:none">Result</h2>
+    <img id="result-image" alt="Try-on result">
+  </div>
+
+  <script>
+    const personInput = document.getElementById('person-input');
+    const garmentInput = document.getElementById('garment-input');
+    const personPreview = document.getElementById('person-preview');
+    const garmentPreview = document.getElementById('garment-preview');
+    const generateBtn = document.getElementById('generate');
+    const spinner = document.getElementById('spinner');
+    const errorEl = document.getElementById('error');
+    const resultImage = document.getElementById('result-image');
+    const resultTitle = document.getElementById('result-title');
+
+    let personFile = null;
+    let garmentFile = null;
+
+    function setupUpload(input, preview, box, setFile) {
+      input.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        setFile(file);
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          preview.src = ev.target.result;
+          box.classList.add('has-image');
+          updateButton();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    setupUpload(personInput, personPreview, document.getElementById('person-box'), (f) => personFile = f);
+    setupUpload(garmentInput, garmentPreview, document.getElementById('garment-box'), (f) => garmentFile = f);
+
+    function updateButton() {
+      generateBtn.disabled = !(personFile && garmentFile);
+    }
+
+    generateBtn.addEventListener('click', async () => {
+      generateBtn.disabled = true;
+      spinner.classList.add('active');
+      errorEl.classList.remove('active');
+      resultImage.style.display = 'none';
+      resultTitle.style.display = 'none';
+
+      const formData = new FormData();
+      formData.append('person_image', personFile);
+      formData.append('garment_image', garmentFile);
+
+      try {
+        const resp = await fetch('/api/try-on', { method: 'POST', body: formData });
+        const data = await resp.json();
+
+        if (data.status === 'success') {
+          resultImage.src = `data:${data.mime_type};base64,${data.image_base64}`;
+          resultImage.style.display = 'block';
+          resultTitle.style.display = 'block';
+        } else {
+          errorEl.textContent = data.error || 'Something went wrong';
+          errorEl.classList.add('active');
+        }
+      } catch (err) {
+        errorEl.textContent = 'Network error: ' + err.message;
+        errorEl.classList.add('active');
+      } finally {
+        spinner.classList.remove('active');
+        generateBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,7 +1,19 @@
 import os
+import json
 import base64
+import tempfile
 from google import genai
 from google.genai import types
+
+
+def _setup_credentials():
+    """Write credentials JSON from env var to a temp file if needed."""
+    creds_json = os.environ.get("GCP_CREDENTIALS_JSON")
+    if creds_json and not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        fd, path = tempfile.mkstemp(suffix=".json")
+        with os.fdopen(fd, "w") as f:
+            f.write(creds_json)
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = path
 
 
 def generate_tryon(person_bytes: bytes, person_mime: str,
@@ -12,6 +24,7 @@ def generate_tryon(person_bytes: bytes, person_mime: str,
         dict with 'status' and either 'image_base64'/'mime_type' or 'error'.
     """
     try:
+        _setup_credentials()
         client = genai.Client(
             vertexai=True,
             project=os.environ["GOOGLE_CLOUD_PROJECT"],

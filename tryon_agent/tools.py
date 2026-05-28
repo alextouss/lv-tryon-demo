@@ -1,9 +1,6 @@
 import os
-import json
 import base64
 import tempfile
-from google import genai
-from google.genai import types
 
 
 def _setup_credentials():
@@ -24,6 +21,9 @@ def generate_tryon(person_bytes: bytes, person_mime: str,
         dict with 'status' and either 'image_base64'/'mime_type' or 'error'.
     """
     try:
+        from google import genai
+        from google.genai import types
+
         _setup_credentials()
         client = genai.Client(
             vertexai=True,

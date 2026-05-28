@@ -1,18 +1,9 @@
-import os
-import base64
 import traceback
 
 from fastapi import FastAPI, File, UploadFile
-from fastapi.responses import JSONResponse, RedirectResponse
-
-from tryon_agent.tools import generate_tryon
+from fastapi.responses import JSONResponse
 
 app = FastAPI()
-
-
-@app.get("/")
-async def root():
-    return RedirectResponse("/index.html")
 
 
 @app.post("/api/try-on")
@@ -20,6 +11,8 @@ async def try_on_endpoint(
     person_image: UploadFile = File(...),
     garment_image: UploadFile = File(...),
 ):
+    from tryon_agent.tools import generate_tryon
+
     try:
         person_bytes = await person_image.read()
         garment_bytes = await garment_image.read()
